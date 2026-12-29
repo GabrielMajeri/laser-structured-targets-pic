@@ -1,0 +1,26 @@
+[project]
+name = "laser-structured-targets-pic"
+version = "0.1.0"
+description = "PIC code for laser interaction with structured targets"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.6.0",
+    "scipy>=1.18.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
+
+[tool.ruff]
+exclude = ["**/runs/**"]
+
+[tool.ty.src]
+exclude = ["**/runs/**"]
+
+[tool.ty.environment]
+extra-paths = ["microwire-array"]

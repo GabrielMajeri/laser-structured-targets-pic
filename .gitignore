@@ -1,0 +1,5 @@
+# Ignore Python cache files and local virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/

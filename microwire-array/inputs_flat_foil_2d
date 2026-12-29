@@ -1,0 +1,121 @@
+###############################################################################
+# Flat-Foil Control Target — Native 2D3V WarpX Input Deck (warpx.2d)
+# Matched to `inputs_nanowire_2d` for direct DLA electron-spectrum comparison.
+###############################################################################
+
+my_constants.lambda0   = 0.8e-6
+my_constants.omega0    = 2.0 * pi * clight / lambda0
+my_constants.tau0      = 40.0e-15
+my_constants.sigma0    = 4.0 * lambda0
+my_constants.a0        = 21.0
+my_constants.E0        = a0 * m_e * clight * omega0 / q_e
+
+my_constants.nc        = epsilon0 * m_e * omega0^2 / q_e^2
+my_constants.n_target  = 300.0 * nc
+
+my_constants.x_foil_lo = 10.0 * lambda0
+my_constants.x_foil_hi = 15.0 * lambda0
+
+stop_time = 93.0e-15
+
+amr.max_level       = 0
+amr.n_cell          = 1536 640
+amr.max_grid_size   = 512
+amr.blocking_factor = 16
+
+geometry.dims    = 2
+geometry.prob_lo = 0.0          -10.0*lambda0
+geometry.prob_hi = 48.0*lambda0  10.0*lambda0
+
+boundary.field_lo    = pml pml
+boundary.field_hi    = pml pml
+boundary.particle_lo = absorbing absorbing
+boundary.particle_hi = absorbing absorbing
+warpx.pml_ncell      = 10
+
+algo.maxwell_solver            = ckc
+algo.particle_shape            = 3
+algo.current_deposition        = esirkepov
+algo.field_gathering           = energy-conserving
+algo.load_balance_intervals    = 200
+algo.load_balance_costs_update = heuristic
+
+warpx.cfl                      = 0.99
+warpx.use_filter               = 1
+warpx.filter_npass_each_dir    = 2 2
+warpx.use_filter_compensation  = 1
+warpx.verbose                  = 1
+
+lasers.names = laser1
+laser1.position     = 8.0*lambda0 0.0 0.0
+laser1.direction    = 1.0 0.0 0.0
+laser1.polarization = 0.0 0.0 1.0
+laser1.wavelength   = lambda0
+laser1.e_max        = E0
+laser1.profile      = parse_field_function
+laser1.field_function(X,Y,t) = E0 * (t >= 0.0) * (t <= 2.0*tau0) * exp(-(X/sigma0)^2) * (sin(pi*t/(2.0*tau0)))^2 * sin(omega0*t)
+
+particles.species_names = electrons ions
+
+electrons.species_type                    = electron
+electrons.injection_style                 = NUniformPerCell
+electrons.num_particles_per_cell_each_dim = 4 4
+electrons.momentum_distribution_type      = at_rest
+electrons.profile                         = parse_density_function
+electrons.density_function(x,y,z)         = ((x >= x_foil_lo)*(x <= x_foil_hi))*n_target
+
+ions.charge                               = 6.0 * q_e
+ions.mass                                 = 12.0 * m_u
+ions.injection_style                      = NUniformPerCell
+ions.num_particles_per_cell_each_dim      = 2 2
+ions.momentum_distribution_type           = at_rest
+ions.profile                              = parse_density_function
+ions.density_function(x,y,z)              = ((x >= x_foil_lo)*(x <= x_foil_hi))*(n_target / 6.0)
+
+diagnostics.diags_names = diag_fields diag_ez_xt
+
+diag_fields.intervals           = 360
+diag_fields.diag_type           = Full
+diag_fields.format              = plotfile
+diag_fields.fields_to_plot      = Ex Ey Ez Bx By Bz rho rho_electrons jx jz
+
+diag_ez_xt.intervals            = 10
+diag_ez_xt.diag_type            = Full
+diag_ez_xt.format               = plotfile
+diag_ez_xt.coarsening_ratio     = 1 1
+diag_ez_xt.diag_lo              = 0.0          -0.05e-6
+diag_ez_xt.diag_hi              = 48.0*lambda0  0.05e-6
+diag_ez_xt.fields_to_plot       = Ez
+
+warpx.reduced_diags_names = elec_spec elec_spec_fwd field_energy part_energy field_max part_num
+
+elec_spec.type            = ParticleHistogram
+elec_spec.intervals       = 100
+elec_spec.species         = electrons
+elec_spec.bin_number      = 200
+elec_spec.bin_min         = 0.0
+elec_spec.bin_max         = 150.0
+elec_spec.normalization   = default
+elec_spec.histogram_function(t,x,y,z,ux,uy,uz) = (sqrt(1.0 + ux^2 + uy^2 + uz^2) - 1.0) * 0.51099895
+
+elec_spec_fwd.type            = ParticleHistogram
+elec_spec_fwd.intervals       = 100
+elec_spec_fwd.species         = electrons
+elec_spec_fwd.bin_number      = 200
+elec_spec_fwd.bin_min         = 0.0
+elec_spec_fwd.bin_max         = 150.0
+elec_spec_fwd.normalization   = default
+elec_spec_fwd.histogram_function(t,x,y,z,ux,uy,uz) = (sqrt(1.0 + ux^2 + uy^2 + uz^2) - 1.0) * 0.51099895
+elec_spec_fwd.filter_function(t,x,y,z,ux,uy,uz)    = (ux > 0.0)
+
+field_energy.type         = FieldEnergy
+field_energy.intervals    = 50
+
+part_energy.type          = ParticleEnergy
+part_energy.intervals     = 50
+
+field_max.type            = FieldMaximum
+field_max.intervals       = 50
+
+part_num.type             = ParticleNumber
+part_num.intervals        = 50

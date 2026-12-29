@@ -1,0 +1,191 @@
+###############################################################################
+# Periodic Microwire Target — Quasi-2D3V WarpX Input Deck (warpx.3d)
+#
+# Why quasi-2D3V?
+#   When running with `warpx.3d`, a thin z-slab (nz = 4, periodic in z, uniform
+#   target/laser in z) runs at ~2D cost on 1x H100 while preserving full 3V
+#   momentum dynamics and exact Maxwell-solver physics. For native 2D sweeps,
+#   use `inputs_nanowire_2d` with `warpx.2d`.
+#
+# Key physics:
+#   - Laser: lambda_0 = 0.8 um, a_0 = 21, tau_0 = 40 fs, sigma_0 = 4*lambda_0,
+#     y-polarized, +x propagating, sin^2(pi*t/(2*tau_0)) * sin(omega_0*t).
+#   - Target: Two symmetric microwires at y = +-3.5*lambda_0 (spacing 7*lambda_0,
+#     diameter 1.5*lambda_0, length 25*lambda_0, n_e = 300*n_c) attached to a
+#     flat backing foil (n_e = 25*n_c), starting at x = 10*lambda_0.
+#   - Material: Fully ionized C^6+ (A=12, Z=6 -> A/Z=2.0). Identical q/m to
+#     fully ionized Si^14+ (A=28, Z=14 -> A/Z=2.0) in a cold, preionized,
+#     collisionless model.
+#
+# Quick 5-step smoke test override on 1x H100:
+#   warpx.3d inputs_nanowire_q2d max_step=5 diag_fields.intervals=5 \
+#     diag_ey_xt.intervals=1 elec_spec.intervals=1
+###############################################################################
+
+# -----------------------------------------------------------------------------
+# Constants (evaluated by AMReX Parser with prefix `my_constants.`)
+# -----------------------------------------------------------------------------
+my_constants.lambda0   = 0.8e-6
+my_constants.omega0    = 2.0 * pi * clight / lambda0
+my_constants.tau0      = 40.0e-15
+my_constants.sigma0    = 4.0 * lambda0
+my_constants.a0        = 21.0
+my_constants.E0        = a0 * m_e * clight * omega0 / q_e
+
+# Critical density n_c = eps_0 * m_e * omega_0^2 / e^2 ~ 1.7419597e27 m^-3
+my_constants.nc        = epsilon0 * m_e * omega0^2 / q_e^2
+my_constants.n_wire    = 300.0 * nc
+my_constants.n_foil    = 25.0 * nc
+
+# Target geometry (in meters)
+my_constants.x_wire_lo = 10.0 * lambda0
+my_constants.x_wire_hi = 35.0 * lambda0
+my_constants.x_foil_hi = 40.0 * lambda0
+my_constants.r_wire    = 0.75 * lambda0      # diameter = 1.5*lambda_0
+my_constants.s_wire    = 7.0 * lambda0       # center-to-center spacing
+
+# Resolution: dx = dy = dz = lambda_0 / 32 = 25 nm
+# (Resolves relativistic skin depth l_s,rel ~ 28.4 nm at a_0=21, n_e=300*n_c)
+my_constants.dx        = lambda0 / 32.0
+my_constants.dz_half   = 2.0 * dx            # nz = 4 cells in z
+
+# -----------------------------------------------------------------------------
+# Simulation time & AMR grid
+# -----------------------------------------------------------------------------
+stop_time = 93.0e-15
+
+amr.max_level = 0
+amr.n_cell    = 1536 640 4                   # 48*lambda_0 x 20*lambda_0 x 4*dz
+amr.max_grid_size   = 256                    # Optimal for 1x H100; use 64-128 for multi-GPU
+amr.blocking_factor_x = 16
+amr.blocking_factor_y = 16
+amr.blocking_factor_z = 4
+
+geometry.dims    = 3
+geometry.prob_lo = 0.0                -10.0*lambda0  -dz_half
+geometry.prob_hi = 48.0*lambda0        10.0*lambda0   dz_half
+
+# -----------------------------------------------------------------------------
+# Boundary conditions (Source-verified in ParticleBoundaries.cpp)
+#
+# WarpX FORBIDS mixing periodic EM fields with absorbing particles on the same
+# axis (hard assert: "field and particle boundary must be periodic in both lo
+# and hi"). Because exp(-(10/4)^2) ~ 1.9e-3 at |y| = 10*lambda_0, PML fields +
+# absorbing particles in x and y is clean and charge-conserving.
+# -----------------------------------------------------------------------------
+boundary.field_lo    = pml pml periodic
+boundary.field_hi    = pml pml periodic
+boundary.particle_lo = absorbing absorbing periodic
+boundary.particle_hi = absorbing absorbing periodic
+warpx.pml_ncell       = 10
+
+# Alternative (strictly periodic wire array in y; uncomment to switch):
+# boundary.field_lo    = pml periodic periodic
+# boundary.field_hi    = pml periodic periodic
+# boundary.particle_lo = absorbing periodic periodic
+# boundary.particle_hi = absorbing periodic periodic
+
+# -----------------------------------------------------------------------------
+# Solver, particle shape, deposition, filtering & load balancing
+# -----------------------------------------------------------------------------
+algo.maxwell_solver              = ckc       # Minimizes dispersion along +x on cubic grid
+algo.particle_shape              = 3         # Cubic B-spline: suppresses cold-plasma heating
+algo.current_deposition          = esirkepov # Charge-conserving current deposition
+algo.field_gathering             = energy-conserving
+algo.load_balance_intervals      = 200
+algo.load_balance_costs_update   = heuristic
+
+warpx.cfl                        = 0.99
+warpx.use_filter                 = 1
+warpx.filter_npass_each_dir      = 2 2 1
+warpx.use_filter_compensation    = 1
+warpx.verbose                    = 1
+
+# -----------------------------------------------------------------------------
+# Laser (propagating along +x, polarized along y)
+#
+# Note: For a full 3D Gaussian waist, replace `exp(-(X/sigma0)^2)` with
+#       `exp(-(X^2 + Y^2)/sigma0^2)`. In quasi-2D3V the beam is uniform in z.
+# -----------------------------------------------------------------------------
+lasers.names = laser1
+laser1.position     = 1.0*lambda0 0.0 0.0
+laser1.direction    = 1.0 0.0 0.0
+laser1.polarization = 0.0 1.0 0.0
+laser1.wavelength   = lambda0
+laser1.e_max        = E0
+laser1.profile      = parse_field_function
+laser1.field_function(X,Y,t) = E0 * (t >= 0.0) * (t <= 2.0*tau0) * exp(-(X/sigma0)^2) * (sin(pi*t/(2.0*tau0)))^2 * sin(omega0*t)
+
+# -----------------------------------------------------------------------------
+# Particles: cold, preionized microwires + backing foil
+#
+# Wire placement: symmetric pair at y = +-3.5*lambda_0 (spacing = 7*lambda_0),
+# framing the central channel so the laser enters directly between opposite wires
+# to excite lambda_0 bunching and lambda_0/2 stagger.
+# To tile additional wires in a larger periodic box, replace the wire indicator
+# with: ((abs(y - s_wire*floor(y/s_wire + 0.5)) <= r_wire))
+# -----------------------------------------------------------------------------
+particles.species_names = electrons ions
+
+electrons.species_type                         = electron
+electrons.injection_style                      = NUniformPerCell
+electrons.num_particles_per_cell_each_dim      = 4 4 1   # 16 ppc to suppress cold FGI at 300*n_c
+electrons.momentum_distribution_type           = at_rest
+electrons.profile                              = parse_density_function
+electrons.density_function(x,y,z)              = ((x >= x_wire_lo)*(x <= x_wire_hi)*(abs(abs(y) - 0.5*s_wire) <= r_wire))*n_wire + ((x > x_wire_hi)*(x <= x_foil_hi))*n_foil
+
+# Ions: fully ionized C^6+ (A=12, Z=6, q/m identical to Si^14+ A=28, Z=14)
+ions.charge                                    = 6.0 * q_e
+ions.mass                                      = 12.0 * m_u
+ions.injection_style                           = NUniformPerCell
+ions.num_particles_per_cell_each_dim           = 1 1 1   # Increase to 2 2 1 for prod
+ions.momentum_distribution_type                = at_rest
+ions.profile                                   = parse_density_function
+ions.density_function(x,y,z)                   = (((x >= x_wire_lo)*(x <= x_wire_hi)*(abs(abs(y) - 0.5*s_wire) <= r_wire))*n_wire + ((x > x_wire_hi)*(x <= x_foil_hi))*n_foil) / 6.0
+
+# -----------------------------------------------------------------------------
+# Diagnostics (native AMReX plotfiles + plain-text ReducedDiags)
+# Note: openPMD in this build has JSON backend only (no HDF5/ADIOS2).
+# -----------------------------------------------------------------------------
+diagnostics.diags_names = diag_fields diag_ey_xt
+
+# Full snapshot for bunch spacing, B_z return current, and E_sc vs v x B
+diag_fields.intervals           = 250
+diag_fields.diag_type           = Full
+diag_fields.format              = plotfile
+diag_fields.fields_to_plot      = Ex Ey Ez Bx By Bz rho rho_electrons jx jy
+diag_fields.electrons.variables = ux uy uz w
+diag_fields.electrons.random_fraction = 0.05
+
+# 1D lineout along y=0, z=0 every 10 steps for 2D (k_x, omega) FFT / phase velocity
+diag_ey_xt.intervals            = 10
+diag_ey_xt.diag_type            = Full
+diag_ey_xt.format               = plotfile
+diag_ey_xt.coarsening_ratio     = 1 1 1
+diag_ey_xt.diag_lo              = 0.0          -0.05e-6  -0.05e-6
+diag_ey_xt.diag_hi              = 48.0*lambda0  0.05e-6   0.05e-6
+diag_ey_xt.fields_to_plot       = Ey
+
+# Reduced diagnostics (lightweight ASCII tables in diags/reducedfiles/)
+warpx.reduced_diags_names = elec_spec field_energy part_energy field_max part_num
+
+elec_spec.type            = ParticleHistogram
+elec_spec.intervals       = 100
+elec_spec.species         = electrons
+elec_spec.bin_number      = 200
+elec_spec.bin_min         = 0.0
+elec_spec.bin_max         = 200.0
+elec_spec.normalization   = default
+elec_spec.histogram_function(t,x,y,z,ux,uy,uz) = (sqrt(1.0 + ux^2 + uy^2 + uz^2) - 1.0) * 0.51099895
+
+field_energy.type         = FieldEnergy
+field_energy.intervals    = 50
+
+part_energy.type          = ParticleEnergy
+part_energy.intervals     = 50
+
+field_max.type            = FieldMaximum
+field_max.intervals       = 50
+
+part_num.type             = ParticleNumber
+part_num.intervals        = 50
