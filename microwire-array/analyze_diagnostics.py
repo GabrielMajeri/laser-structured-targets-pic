@@ -79,7 +79,9 @@ def read_amrex_plotfile_2d_slice(
 ) -> tuple[dict[str, np.ndarray], PlotfileMeta]:
     """Read Level_0 of an AMReX 2D or 3D plotfile and return a 2D (x, transverse) array."""
     header_path = plotfile_dir / "Header"
-    lines = [line.strip() for line in header_path.read_text().splitlines() if line.strip()]
+    lines = [
+        line.strip() for line in header_path.read_text().splitlines() if line.strip()
+    ]
 
     idx = 1  # skip HyperCLaw version line
     n_comp = int(lines[idx])
@@ -88,7 +90,9 @@ def read_amrex_plotfile_2d_slice(
     idx += n_comp
     ndim = int(lines[idx])
     if ndim not in (2, 3):
-        raise ValueError(f"Expected 2D or 3D AMReX plotfile, got ndim={ndim} in {plotfile_dir}")
+        raise ValueError(
+            f"Expected 2D or 3D AMReX plotfile, got ndim={ndim} in {plotfile_dir}"
+        )
     idx += 1
     sim_time = float(lines[idx])
     idx += 1
@@ -108,7 +112,9 @@ def read_amrex_plotfile_2d_slice(
         lo_x, lo_t, hi_x, hi_t = (int(domain_match.group(k)) for k in range(1, 5))
         lo_z, nz = 0, 1
     else:
-        lo_x, lo_t, lo_z, hi_x, hi_t, hi_z = (int(domain_match.group(k)) for k in range(1, 7))
+        lo_x, lo_t, lo_z, hi_x, hi_t, hi_z = (
+            int(domain_match.group(k)) for k in range(1, 7)
+        )
         nz = hi_z - lo_z + 1
     nx = hi_x - lo_x + 1
     nt = hi_t - lo_t + 1
@@ -174,7 +180,11 @@ def read_amrex_plotfile_2d_slice(
                 fh = open_files[fpath]
                 fh.seek(offset)
                 fab_header = fh.readline().decode("ascii", errors="replace").strip()
-                dtype = np.dtype("<f4") if ("4," in fab_header and "8," not in fab_header) else np.dtype("<f8")
+                dtype = (
+                    np.dtype("<f4")
+                    if ("4," in fab_header and "8," not in fab_header)
+                    else np.dtype("<f8")
+                )
                 raw_data = np.fromfile(fh, dtype=dtype, count=npts * n_comp)
                 if raw_data.size != npts * n_comp:
                     raise RuntimeError(
@@ -235,7 +245,9 @@ def analyze_fft_phase_velocity(run_dir: Path, out_dir: Path) -> None:
         files = _find_plotfiles(run_dir, "diag_ey_xt")
         e_field = "Ey"
     if len(files) < 2:
-        print(f"[FFT] Need >=2 `diag_ez_xt`/`diag_ey_xt` plotfiles, found {len(files)}; skipping.")
+        print(
+            f"[FFT] Need >=2 `diag_ez_xt`/`diag_ey_xt` plotfiles, found {len(files)}; skipping."
+        )
         return
 
     times: list[float] = []
@@ -363,14 +375,18 @@ def analyze_bunch_spacing(run_dir: Path, out_dir: Path) -> None:
     lag_mask = np.abs(lags) <= 2.0
 
     fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.0), constrained_layout=True)
-    im = axes[0, 0].pcolormesh(x, y, np.clip(ne.T, 0.0, 350.0), shading="auto", cmap="viridis")
+    im = axes[0, 0].pcolormesh(
+        x, y, np.clip(ne.T, 0.0, 350.0), shading="auto", cmap="viridis"
+    )
     axes[0, 0].set_xlabel(r"$x / \lambda_0$")
     axes[0, 0].set_ylabel(r"$y / \lambda_0$")
     axes[0, 0].set_title(rf"Electron density at $t = {t_fs:.2f}$ fs")
     fig.colorbar(im, ax=axes[0, 0], label=label)
 
     axes[0, 1].plot(x_w, line_up, label=r"Upper wire ($y \in [2.2, 3.0]\lambda_0$)")
-    axes[0, 1].plot(x_w, line_lo, label=r"Lower wire ($y \in [-3.0, -2.2]\lambda_0$)", alpha=0.85)
+    axes[0, 1].plot(
+        x_w, line_lo, label=r"Lower wire ($y \in [-3.0, -2.2]\lambda_0$)", alpha=0.85
+    )
     axes[0, 1].set_xlabel(r"$x / \lambda_0$")
     axes[0, 1].set_ylabel(label)
     axes[0, 1].set_title("Inner-surface density lineouts")
@@ -386,7 +402,9 @@ def analyze_bunch_spacing(run_dir: Path, out_dir: Path) -> None:
     axes[1, 0].legend()
 
     axes[1, 1].plot(lags[lag_mask], corr[lag_mask], lw=1.4)
-    axes[1, 1].axvline(0.5, color="r", ls="--", lw=1.0, label=r"$\pm \lambda_0/2$ stagger")
+    axes[1, 1].axvline(
+        0.5, color="r", ls="--", lw=1.0, label=r"$\pm \lambda_0/2$ stagger"
+    )
     axes[1, 1].axvline(-0.5, color="r", ls="--", lw=1.0)
     axes[1, 1].set_xlabel(r"Lag $\Delta x / \lambda_0$")
     axes[1, 1].set_ylabel("Cross-correlation")
@@ -446,7 +464,12 @@ def analyze_return_current_bz(run_dir: Path, out_dir: Path) -> None:
     sign_str = "+" if is_2d else "-"
     axes[2].plot(y, ey_prof, label=rf"$\langle {e_name} \rangle_x$")
     axes[2].plot(y, cbz_prof, label=rf"$\langle c {b_name} \rangle_x$")
-    axes[2].plot(y, balance_prof, "k--", label=rf"$\langle {e_name} {sign_str} c {b_name} \rangle_x$")
+    axes[2].plot(
+        y,
+        balance_prof,
+        "k--",
+        label=rf"$\langle {e_name} {sign_str} c {b_name} \rangle_x$",
+    )
     axes[2].axhline(0.0, color="gray", lw=0.7)
     axes[2].set_xlabel(rf"${t_label} / \lambda_0$")
     axes[2].set_ylabel(r"Normalized field")
@@ -478,7 +501,9 @@ def read_amrex_particle_spectrum(
     _, meta = read_amrex_plotfile_2d_slice(pf, field_names=[])
     sim_time = meta["time"]
 
-    lines = [line.strip() for line in header_path.read_text().splitlines() if line.strip()]
+    lines = [
+        line.strip() for line in header_path.read_text().splitlines() if line.strip()
+    ]
     ndim = int(lines[1])
     n_real = int(lines[2])
     var_names = lines[3 : 3 + n_real]
@@ -523,7 +548,9 @@ def read_amrex_particle_spectrum(
             if np_grid <= 0:
                 continue
             if file_idx not in open_files:
-                open_files[file_idx] = (part_dir / "Level_0" / f"DATA_{file_idx:05d}").open("rb")
+                open_files[file_idx] = (
+                    part_dir / "Level_0" / f"DATA_{file_idx:05d}"
+                ).open("rb")
             fh = open_files[file_idx]
             fh.seek(offset + np_grid * 8)
             raw = np.fromfile(fh, dtype="<f8", count=np_grid * stride)
@@ -575,7 +602,9 @@ def fit_effective_temperature(
     return kt_mev, e_fit, y_fit
 
 
-def _load_particle_histogram(run_dir: Path, filename: str = "elec_spec.txt") -> tuple[np.ndarray, np.ndarray, float] | None:
+def _load_particle_histogram(
+    run_dir: Path, filename: str = "elec_spec.txt"
+) -> tuple[np.ndarray, np.ndarray, float] | None:
     path = run_dir / "diags" / "reducedfiles" / filename
     if path.exists():
         header_line = ""
@@ -624,7 +653,9 @@ def _load_scalar_series(path: Path) -> tuple[np.ndarray, np.ndarray] | None:
     return arr[:, 1] * 1e15, arr[:, 2]  # time [fs], total energy [J]
 
 
-def analyze_energy_spectrum(run_dir: Path, control_dir: Path | None, out_dir: Path) -> None:
+def analyze_energy_spectrum(
+    run_dir: Path, control_dir: Path | None, out_dir: Path
+) -> None:
     spec = _load_particle_histogram(run_dir)
     fe = _load_scalar_series(run_dir / "diags" / "reducedfiles" / "field_energy.txt")
     pe = _load_scalar_series(run_dir / "diags" / "reducedfiles" / "part_energy.txt")
@@ -639,9 +670,19 @@ def analyze_energy_spectrum(run_dir: Path, control_dir: Path | None, out_dir: Pa
         bins, counts, t_s = spec
         mask = counts > 0
         if np.any(mask):
-            axes[0].semilogy(bins[mask], counts[mask], lw=1.6, label=f"Nanowire (t={t_s*1e15:.1f} fs)")
+            axes[0].semilogy(
+                bins[mask],
+                counts[mask],
+                lw=1.6,
+                label=f"Nanowire (t={t_s * 1e15:.1f} fs)",
+            )
         else:
-            axes[0].plot(bins, counts, lw=1.6, label=f"Nanowire (t={t_s*1e15:.1f} fs, all zeros)")
+            axes[0].plot(
+                bins,
+                counts,
+                lw=1.6,
+                label=f"Nanowire (t={t_s * 1e15:.1f} fs, all zeros)",
+            )
     if control_dir is not None:
         ctrl = _load_particle_histogram(control_dir)
         if ctrl is not None:
@@ -649,10 +690,20 @@ def analyze_energy_spectrum(run_dir: Path, control_dir: Path | None, out_dir: Pa
             c_mask = c_counts > 0
             if np.any(c_mask):
                 axes[0].semilogy(
-                    c_bins[c_mask], c_counts[c_mask], lw=1.6, ls="--", label=f"Flat foil (t={c_t*1e15:.1f} fs)"
+                    c_bins[c_mask],
+                    c_counts[c_mask],
+                    lw=1.6,
+                    ls="--",
+                    label=f"Flat foil (t={c_t * 1e15:.1f} fs)",
                 )
             else:
-                axes[0].plot(c_bins, c_counts, lw=1.6, ls="--", label=f"Flat foil (t={c_t*1e15:.1f} fs)")
+                axes[0].plot(
+                    c_bins,
+                    c_counts,
+                    lw=1.6,
+                    ls="--",
+                    label=f"Flat foil (t={c_t * 1e15:.1f} fs)",
+                )
     axes[0].set_xlabel(r"Electron kinetic energy $\mathcal{E}$ [MeV]")
     axes[0].set_ylabel(r"$dN/d\mathcal{E}$ [arb. / bin]")
     axes[0].set_title("Electron energy spectrum")
@@ -678,10 +729,21 @@ def analyze_energy_spectrum(run_dir: Path, control_dir: Path | None, out_dir: Pa
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Analyze WarpX nanowire-target diagnostics")
-    parser.add_argument("run_dir", type=Path, help="Path to WarpX run directory (contains diags/)")
-    parser.add_argument("--control", type=Path, default=None, help="Optional flat-foil control run dir")
-    parser.add_argument("--out", type=Path, default=None, help="Output directory (default: <run_dir>/analysis)")
+    parser = argparse.ArgumentParser(
+        description="Analyze WarpX nanowire-target diagnostics"
+    )
+    parser.add_argument(
+        "run_dir", type=Path, help="Path to WarpX run directory (contains diags/)"
+    )
+    parser.add_argument(
+        "--control", type=Path, default=None, help="Optional flat-foil control run dir"
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output directory (default: <run_dir>/analysis)",
+    )
     args = parser.parse_args()
 
     out_dir = args.out or (args.run_dir / "analysis")

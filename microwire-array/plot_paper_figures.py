@@ -62,7 +62,11 @@ GOLD_CMAP = LinearSegmentedColormap.from_list(
 )
 
 
-def _load_ne_ey_bz(pf: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, str, str, str]:
+def _load_ne_ey_bz(
+    pf: Path,
+) -> tuple[
+    np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, str, str, str
+]:
     data, meta = read_amrex_plotfile_2d_slice(
         pf, field_names=["rho_electrons", "rho", "Ey", "Bz", "Ez", "By"]
     )
@@ -80,14 +84,18 @@ def _load_ne_ey_bz(pf: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.nda
     return x, y, ne, e_n, cb_n, t_fs, e_name, b_name, t_label
 
 
-def _make_crimson_overlay(ey_n: np.ndarray, max_alpha: float = 0.78, threshold: float = 0.10) -> np.ndarray:
+def _make_crimson_overlay(
+    ey_n: np.ndarray, max_alpha: float = 0.78, threshold: float = 0.10
+) -> np.ndarray:
     """Create RGBA crimson-red overlay proportional to |E_y| above threshold."""
     abs_ey = np.abs(ey_n)
     peak = float(np.max(abs_ey))
     if peak <= 0.0:
         return np.zeros((*ey_n.shape, 4), dtype=np.float32)
     frac = abs_ey / peak
-    alpha = np.clip((frac - threshold) / (1.0 - threshold), 0.0, 1.0) ** 0.85 * max_alpha
+    alpha = (
+        np.clip((frac - threshold) / (1.0 - threshold), 0.0, 1.0) ** 0.85 * max_alpha
+    )
     rgba = np.zeros((*ey_n.shape, 4), dtype=np.float32)
     rgba[..., 0] = 0.78  # crimson R
     rgba[..., 1] = 0.06  # crimson G
@@ -96,7 +104,9 @@ def _make_crimson_overlay(ey_n: np.ndarray, max_alpha: float = 0.78, threshold: 
     return rgba
 
 
-def _make_bipolar_ey_overlay(ey_n: np.ndarray, max_alpha: float = 0.55, threshold: float = 0.12) -> np.ndarray:
+def _make_bipolar_ey_overlay(
+    ey_n: np.ndarray, max_alpha: float = 0.55, threshold: float = 0.12
+) -> np.ndarray:
     """Create RGBA red (+E_y) / blue (-E_y) overlay to show optical phase."""
     abs_ey = np.abs(ey_n)
     peak = float(np.max(abs_ey))
@@ -209,7 +219,9 @@ def plot_fig1_reproduction(
         ax.set_ylim(-10.0, 10.0)
         ax.set_xlabel(r"$x / \lambda_0$")
         ax.set_ylabel(rf"${t_label} / \lambda_0$")
-        ax.set_title(rf"{panel_labels[idx]}  $T = {t_fs:.1f}$ fs", fontweight="bold", loc="left")
+        ax.set_title(
+            rf"{panel_labels[idx]}  $T = {t_fs:.1f}$ fs", fontweight="bold", loc="left"
+        )
 
         if idx == 0:
             # Propagation (+x) and polarization arrows
@@ -220,7 +232,9 @@ def plot_fig1_reproduction(
                 arrowprops={"arrowstyle": "->", "color": "black", "lw": 2.0},
                 zorder=4,
             )
-            ax.text(16.5, 0.7, r"$\mathbf{k}$", fontsize=10, ha="center", fontweight="bold")
+            ax.text(
+                16.5, 0.7, r"$\mathbf{k}$", fontsize=10, ha="center", fontweight="bold"
+            )
             ax.annotate(
                 "",
                 xy=(7.5, 2.8),
@@ -228,7 +242,14 @@ def plot_fig1_reproduction(
                 arrowprops={"arrowstyle": "<->", "color": "black", "lw": 1.6},
                 zorder=4,
             )
-            ax.text(8.2, 0.0, rf"$\mathbf{{E}}_{t_label}$", fontsize=9.5, va="center", fontweight="bold")
+            ax.text(
+                8.2,
+                0.0,
+                rf"$\mathbf{{E}}_{t_label}$",
+                fontsize=9.5,
+                va="center",
+                fontweight="bold",
+            )
 
     # Hide any unused panel if fewer than 3 snapshots
     for idx in range(len(selected), 3):
@@ -251,7 +272,7 @@ def plot_fig1_reproduction(
                 counts[mask],
                 color="#d62728",
                 lw=2.0,
-                label=rf"Microwire array ($T={t_s*1e15:.1f}$ fs)",
+                label=rf"Microwire array ($T={t_s * 1e15:.1f}$ fs)",
             )
             fit = fit_effective_temperature(bins, counts, e_lo=15.0, e_hi=75.0)
             if fit is not None:
@@ -278,7 +299,7 @@ def plot_fig1_reproduction(
                     ccounts[cmask],
                     color="black",
                     lw=2.0,
-                    label=rf"Flat foil ($T={ct_s*1e15:.1f}$ fs)",
+                    label=rf"Flat foil ($T={ct_s * 1e15:.1f}$ fs)",
                 )
                 e_max_fl = float(cbins[cmask][-1])
                 ax_spec.axvline(e_max_fl, color="black", ls=":", lw=1.0, alpha=0.6)
@@ -320,7 +341,9 @@ def plot_fig2_dla_zoom(run_dir: Path, out_dir: Path) -> None:
     y_lo, y_hi = -5.5, 5.5
     extent = (float(x[0]), float(x[-1]), float(y[0]), float(y[-1]))
 
-    fig, axes = plt.subplots(2, 1, figsize=(12.0, 6.8), sharex=True, constrained_layout=True)
+    fig, axes = plt.subplots(
+        2, 1, figsize=(12.0, 6.8), sharex=True, constrained_layout=True
+    )
 
     # Top panel: zoomed log10(n_e/n_c) + bipolar E_y overlay + lambda_0/2 guide lines
     ne_plot = np.clip(ne.T, 0.2, 300.0)
@@ -409,9 +432,13 @@ def plot_fig3_sweep(sweep_items: list[tuple[str, Path]], out_dir: Path) -> None:
             if fit is not None and "foil" not in label.lower():
                 lbl += rf" ($kT_e \approx {fit[0]:.1f}$ MeV)"
             if np.any(mask):
-                axes[0].semilogy(bins[mask], counts[mask], color=color, lw=1.9, label=lbl)
+                axes[0].semilogy(
+                    bins[mask], counts[mask], color=color, lw=1.9, label=lbl
+                )
                 if fit is not None and "foil" not in label.lower():
-                    axes[0].semilogy(fit[1], fit[2], color=color, ls="--", lw=1.0, alpha=0.65)
+                    axes[0].semilogy(
+                        fit[1], fit[2], color=color, ls="--", lw=1.0, alpha=0.65
+                    )
         spec_fwd = _load_particle_histogram(rdir, "elec_spec_fwd.txt")
         if spec_fwd is not None:
             fb, fc, _ = spec_fwd
@@ -421,7 +448,10 @@ def plot_fig3_sweep(sweep_items: list[tuple[str, Path]], out_dir: Path) -> None:
 
     for ax, title in zip(
         axes,
-        ["All electrons (vs. paper Fig. 1d)", "Forward electrons $p_x > 0$ (vs. Fig. 3)"],
+        [
+            "All electrons (vs. paper Fig. 1d)",
+            "Forward electrons $p_x > 0$ (vs. Fig. 3)",
+        ],
         strict=True,
     ):
         ax.set_xlabel(r"Electron kinetic energy $\mathcal{E}$ [MeV]")
@@ -438,11 +468,25 @@ def plot_fig3_sweep(sweep_items: list[tuple[str, Path]], out_dir: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Create paper-inspired plots from WarpX runs")
+    parser = argparse.ArgumentParser(
+        description="Create paper-inspired plots from WarpX runs"
+    )
     parser.add_argument("run_dir", type=Path, help="Nanowire run directory")
-    parser.add_argument("--control", type=Path, default=None, help="Flat-foil control run directory")
-    parser.add_argument("--sweep", nargs="*", default=[], help="Optional label=path pairs for sweep figure")
-    parser.add_argument("--out", type=Path, default=None, help="Output directory (default: <run_dir>/analysis)")
+    parser.add_argument(
+        "--control", type=Path, default=None, help="Flat-foil control run directory"
+    )
+    parser.add_argument(
+        "--sweep",
+        nargs="*",
+        default=[],
+        help="Optional label=path pairs for sweep figure",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output directory (default: <run_dir>/analysis)",
+    )
     args = parser.parse_args()
 
     out_dir = args.out or (args.run_dir / "analysis")

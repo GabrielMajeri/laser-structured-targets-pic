@@ -157,9 +157,7 @@ def build_simulation(
             f"((x > {x_wire_hi:.16e})*(x <= {x_foil_hi:.16e}))*{n_foil:.16e}"
         )
     elif target == "foil":
-        density_expr = (
-            f"((x >= {x_wire_lo:.16e})*(x <= {x_wire_lo + 5.0 * lambda0:.16e}))*{n_wire:.16e}"
-        )
+        density_expr = f"((x >= {x_wire_lo:.16e})*(x <= {x_wire_lo + 5.0 * lambda0:.16e}))*{n_wire:.16e}"
     else:
         raise ValueError(f"Unknown target: {target}")
 
@@ -188,8 +186,12 @@ def build_simulation(
         warpx_use_filter=True,
         warpx_load_balance_intervals=200,
     )
-    sim.add_species(electrons, layout=picmi.GriddedLayout(n_macroparticle_per_cell=ppc, grid=grid))
-    sim.add_species(ions, layout=picmi.GriddedLayout(n_macroparticle_per_cell=ion_ppc, grid=grid))
+    sim.add_species(
+        electrons, layout=picmi.GriddedLayout(n_macroparticle_per_cell=ppc, grid=grid)
+    )
+    sim.add_species(
+        ions, layout=picmi.GriddedLayout(n_macroparticle_per_cell=ion_ppc, grid=grid)
+    )
     sim.add_laser(laser_field, injection_method=laser)
 
     sim.add_diagnostic(
@@ -206,14 +208,18 @@ def build_simulation(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PICMI starter for periodic microwire DLA")
+    parser = argparse.ArgumentParser(
+        description="PICMI starter for periodic microwire DLA"
+    )
     parser.add_argument("--mode", choices=["q2d", "2d"], default="q2d")
     parser.add_argument("--target", choices=["nanowire", "foil"], default="nanowire")
     parser.add_argument("--cells-per-lambda", type=int, default=32)
     parser.add_argument("--stop-time", type=float, default=93.0e-15)
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--periodic-y", action="store_true")
-    parser.add_argument("--write-inputs", type=str, default=None, help="Dump WarpX input file and exit")
+    parser.add_argument(
+        "--write-inputs", type=str, default=None, help="Dump WarpX input file and exit"
+    )
     args = parser.parse_args()
 
     sim = build_simulation(
